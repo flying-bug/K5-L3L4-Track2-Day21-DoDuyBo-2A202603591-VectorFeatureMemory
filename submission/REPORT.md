@@ -159,7 +159,7 @@ Các kết quả churn hiện tại cho thấy `pg-hnsw` và `qd-int8` đều c�
 
 ## Phần E: memo kiến trúc cho hội đồng rủi ro (tối đa 1 trang)
 
-**Lựa chọn kiến trúc:** Chưa chốt giữa pgvector, Qdrant hay kết hợp. Cần cân nhắc lợi ích hiệu năng của Qdrant với chi phí vận hành thêm một hệ thống lưu trữ và kiểm soát an toàn riêng.
+**Lựa chọn kiến trúc:** Đề xuất PostgreSQL + pgvector làm kiến trúc chính, sử dụng RLS để cô lập chi nhánh.
 
 1. **Hiệu năng và bằng chứng đo lường.** Trong churn, Qdrant INT8 đạt 2,466.4 QPS, p99 6.76 ms và recall sau churn 0.9490; pg-hnsw đạt 2,329.1 QPS, p99 16.97 ms và recall 0.9534. Tại truy vấn chi nhánh 1%, Qdrant đạt fill 1.0, recall 1.0 và p99 4.236 ms. Đây là kết quả của các phép đo khác nhau, không phải một cấu hình được kiểm chứng đồng thời trong race. Catch@1% hiện có trong bảng PaySim là kết quả của exact, HNSW và IVFFlat; chưa có số đo catch@1% tương ứng cho Qdrant INT8. Vì vậy chưa thể kết luận Qdrant tốt hơn trên toàn bộ tiêu chí nghiệp vụ.
 2. **Cô lập chi nhánh.** Postgres sử dụng RLS và `SET LOCAL`; các kiểm thử đã phát hiện rò rỉ qua session context, view không dùng `security_invoker=true`, hàm `SECURITY DEFINER` và role `BYPASSRLS`. Các biện pháp sửa gồm giới hạn quyền, dùng `SECURITY INVOKER`, kiểm thử nhiều role và audit việc sử dụng tài khoản đặc quyền. Nếu chọn Qdrant, phải triển khai và kiểm thử cơ chế xác thực, phân quyền, lọc `branch_id`, audit và chống truy cập chéo riêng; không mặc định Qdrant được bảo vệ bởi RLS của Postgres.
