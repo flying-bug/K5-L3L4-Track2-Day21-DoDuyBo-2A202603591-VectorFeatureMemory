@@ -1,8 +1,8 @@
 # Báo cáo Lab 21: tra giao dịch tương tự trong luồng phê duyệt thẻ
 
-Họ tên: Đỗ Duy Bộ · MSSV: 2A202603591 · Mã học viên (`--team`): _(điền)_
+Họ tên: Đỗ Duy Bộ · MSSV: 2A202603591 · Mã học viên (`--team`): 2A202603591
 
-Máy đo: CPU _(điền)_, số lõi _(điền)_, RAM _(điền)_, hệ điều hành _(điền)_, compose dùng (`compose.yaml` hay thêm `compose.small.yaml`): _(điền)_
+Máy đo: CPU Intel Core i7-11800H @ 2.30GHz, số lõi 8 lõi / 16 luồng, RAM 15,8 GB, hệ điều hành Windows 11 Pro, compose dùng (`compose.yaml` hay thêm `compose.small.yaml`): `compose.yaml` (không thêm `compose.small.yaml`)
 
 Quy ước: mọi con số phải có trong `results/`. Ghi đường dẫn tệp và dòng (hoặc tham số) sau mỗi số. 3–5 trang, memo Phần E tối đa 1 trang.
 
@@ -22,7 +22,7 @@ Quy ước: mọi con số phải có trong `results/`. Ghi đường dẫn tệ
 
 Vì sao SLO đặt trên p99 chứ không phải trung bình: Trung bình có thể che giấu các truy vấn chậm bất thường. p99 phản ánh độ trễ mà 99% request không vượt qua, phù hợp hơn với hệ thống phê duyệt giao dịch cần đảm bảo trải nghiệm ổn định trong giờ cao điểm.
 
-**A2.** p50 và p99 của exact search trên PaySim (`results/fraud.csv`, dòng `index=none`): p50 13.249 ms, p99 19.357 ms, Recall@10 1.0, Catch@1% 0.8915, AUC 0.9796. Có cần ANN ở quy mô này không, và từ quy mô nào thì bắt buộc: Vì exact search quét toàn bộ (tính khoảng cách tới mọi bản ghi), độ trễ tăng gần tuyến tính theo số bản ghi N. Tại quy mô PaySim hiện tại (N = _(điền)_ dòng), p99 = 19,357 ms, nên ở quy mô này exact search vẫn đáp ứng SLO 25 ms. Giả định độ trễ tăng tuyến tính theo N, quy mô tối đa exact search còn đáp ứng được là N_max ≈ N × 25 / 19,357 ≈ _(điền)_ dòng. Vượt qua ngưỡng này, hệ thống bắt buộc phải chuyển sang ANN để giữ cam kết độ trễ.
+**A2.** p50 và p99 của exact search trên PaySim (`results/fraud.csv`, dòng `index=none`): p50 13.249 ms, p99 19.357 ms, Recall@10 1.0, Catch@1% 0.8915, AUC 0.9796. Có cần ANN ở quy mô này không, và từ quy mô nào thì bắt buộc: Vì exact search quét toàn bộ (tính khoảng cách tới mọi bản ghi), độ trễ tăng gần tuyến tính theo số bản ghi N. Tại quy mô PaySim hiện tại (N = 100.000 (tập con PaySim, `subset_rows` trong `data/paysim/paysim-stats.json`) dòng), p99 = 19,357 ms, nên ở quy mô này exact search vẫn đáp ứng SLO 25 ms. Giả định độ trễ tăng tuyến tính theo N, quy mô tối đa exact search còn đáp ứng được là N_max ≈ N × 25 / 19,357 ≈ 129.000 dòng. Vượt qua ngưỡng này, hệ thống bắt buộc phải chuyển sang ANN để giữ cam kết độ trễ.
 
 **A3.** Đầu gối trong `results/ramp.csv` và `results/ramp.png`:
 
@@ -76,7 +76,7 @@ Các lượt ramp có dòng `NaN` và lỗi cần được phân tích riêng. �
 - **B3a.** Cấu hình có `fill` < 1, vì sao, có exception không, metric production nào phát hiện: Thuật toán HNSW duy trì một hàng đợi ứng viên có kích thước tối đa bằng đúng `ef_search` trong quá trình duyệt đồ thị. Khi truy vấn yêu cầu k = 10 nhưng `ef_search = 5`, hàng đợi chỉ giữ tối đa 5 ứng viên, dẫn đến fill = 5 / 10 = 0,5 (đo được 0,5006). Hệ thống không ném ra exception hay cảnh báo nào mà chỉ âm thầm trả về thiếu bản ghi. Do đó trên production, việc giám sát số dòng thực tế trả về trên mỗi truy vấn (row count / fill rate) là bắt buộc, thay vì chỉ dựa vào HTTP status code hay mã lỗi database.
 - **B3b.** Mức giảm recall so với mức giảm catch@1% ở (i) `ef_search` nhỏ nhất và (ii) m=4, và cơ chế: So sánh HNSW `ef_search=5` với `ef_search=100`: recall tăng từ 0.4860 lên 0.9786, catch@1% tăng từ 0.8710 lên 0.8906. So sánh IVFFlat `probes=1` với `probes=4`: recall tăng từ 0.8819 lên 0.9989, catch@1% giữ nguyên 0.8915. Điều này cho thấy recall và khả năng phát hiện gian lận không đồng biến tuyệt đối. Tăng khả năng tìm kiếm hàng xóm gần nhất không nhất thiết tạo ra mức tăng tương ứng trong catch@1%. Recall@10 và Catch@1% đo hai khía cạnh khác nhau: Recall@10 chỉ đánh giá mức trùng khớp hình học (tỉ lệ tìm lại đúng 10 láng giềng gần nhất so với exact search), còn Catch@1% đo hiệu quả nghiệp vụ: khả năng điểm rủi ro từ k-NN xếp được giao dịch gian lận thật lên trên ngưỡng false-positive 1%. Với IVFFlat, khi tăng `probes`, recall tăng rõ rệt nhưng catch@1% gần như đứng yên, chứng tỏ các láng giềng ở biên bị bỏ sót khi probes thấp không làm thay đổi đáng kể tỉ lệ phiếu bầu gian lận: cụm láng giềng lõi đã đủ đại diện để phân loại đúng nhãn giao dịch.
 - **B3c.** Exact so với ANN, và lập luận ở quy mô 100 triệu giao dịch: Exact search có recall tuyệt đối nhưng p99 là 19.357 ms. HNSW `ef_search=100` có recall 0.9786 và p99 1.998 ms. Ở quy mô 100 triệu giao dịch, ANN có lợi thế về khả năng mở rộng vì không cần quét toàn bộ vector cho mỗi truy vấn. Tuy nhiên, cần benchmark trên quy mô tương ứng trước khi khẳng định mức tiết kiệm thực tế.
-- **B3d.** Độ trôi theo tuần và liên hệ với luật độ tươi: Phân tích trường `fraud_rate_by_week` trong `data/paysim/paysim-stats.json` cho thấy tỉ lệ gian lận biến động mạnh theo từng tuần (từ mức _(điền)_ ở tuần _(điền)_ lên _(điền)_ ở tuần _(điền)_). Khi phân phối nhãn thay đổi nhanh như vậy (concept drift), các vector lịch sử nằm quá lâu trong index sẽ phản ánh sai xác suất rủi ro hiện tại và gây nhiễu phiếu bầu láng giềng. Từ tốc độ biến động này, hệ thống cần luật độ tươi: cửa sổ trượt chỉ giữ vector giao dịch trong _(điền)_ gần nhất, kèm tác vụ nền định kỳ xoá các vector quá hạn để giữ độ chính xác của bộ phân loại.
+- **B3d.** Độ trôi theo tuần và liên hệ với luật độ tươi: Phân tích trường `fraud_rate_by_week` trong `data/paysim/paysim-stats.json` cho thấy tỉ lệ gian lận biến động mạnh theo từng tuần (từ mức 0,149% ở tuần 1 lên 2,815% ở tuần 4). Khi phân phối nhãn thay đổi nhanh như vậy (concept drift), các vector lịch sử nằm quá lâu trong index sẽ phản ánh sai xác suất rủi ro hiện tại và gây nhiễu phiếu bầu láng giềng. Từ tốc độ biến động này, hệ thống cần luật độ tươi: cửa sổ trượt chỉ giữ vector giao dịch trong _(điền)_ gần nhất, kèm tác vụ nền định kỳ xoá các vector quá hạn để giữ độ chính xác của bộ phân loại.
 
 ## Phần C: lọc theo chi nhánh và RLS
 
@@ -106,7 +106,7 @@ Bảng Phần C (`results/branch.csv`):
 | 0.2% | rls-iterative | 1.000 | 1.0000 | 7.007 | 0 | B-tree |
 | 0.2% | qdrant | 1.000 | 1.0000 | 3.466 | 0 | Payload exact |
 
-- **C1.** Fill kỳ vọng tính tay (`ef_search` × tỉ lệ chi nhánh) so với số đo, và vì sao kiểm thử "0 dòng lạ" chưa đủ: Công thức fill kỳ vọng khi lọc sau index (post-filter): fill_kỳ vọng ≈ min(1, `ef_search` × tỉ lệ chi nhánh / k). Đối chiếu `results/branch.csv`: tại các chi nhánh tỉ lệ lớn, fill đo được bám sát công thức (chi nhánh _(điền)_: kỳ vọng _(điền)_, đo được _(điền)_). Tuy nhiên, tại chi nhánh nhỏ nhất 0,2%, fill đo được là 1,0, trái ngược hoàn toàn với dự đoán. Cột `plan` cho thấy planner của PostgreSQL đã bỏ index HNSW và chuyển sang `btree bitmap + sort`, vì với tập con quá nhỏ, quét chính xác toàn bộ tập con rẻ hơn và đảm bảo trả về đủ k dòng. Vì sao kiểm thử "0 dòng lạ" chưa đủ: 0 bản ghi sai chi nhánh chỉ chứng minh không rò rỉ dữ liệu, nhưng không đảm bảo tính đầy đủ. Một truy vấn bị tụt fill (chỉ trả về 2–3 dòng thay vì 10) vẫn đạt "0 dòng lạ" nhưng đã làm giảm chất lượng suy luận của mô hình.
+- **C1.** Fill kỳ vọng tính tay (`ef_search` × tỉ lệ chi nhánh) so với số đo, và vì sao kiểm thử "0 dòng lạ" chưa đủ: Công thức fill kỳ vọng khi lọc sau index (post-filter): fill_kỳ vọng ≈ min(1, `ef_search` × tỉ lệ chi nhánh / k). Đối chiếu `results/branch.csv`: tại các chi nhánh tỉ lệ lớn, fill đo được bám sát công thức (chi nhánh 10% (tỉ lệ thực 0,0978): kỳ vọng 40 × 0,0978 / 10 ≈ 0,39, đo được 0,385; chi nhánh 1% (tỉ lệ thực 0,0104): kỳ vọng 40 × 0,0104 / 10 ≈ 0,042, đo được 0,049). Tuy nhiên, tại chi nhánh nhỏ nhất 0,2%, fill đo được là 1,0, trái ngược hoàn toàn với dự đoán. Cột `plan` cho thấy planner của PostgreSQL đã bỏ index HNSW và chuyển sang `btree bitmap + sort`, vì với tập con quá nhỏ, quét chính xác toàn bộ tập con rẻ hơn và đảm bảo trả về đủ k dòng. Vì sao kiểm thử "0 dòng lạ" chưa đủ: 0 bản ghi sai chi nhánh chỉ chứng minh không rò rỉ dữ liệu, nhưng không đảm bảo tính đầy đủ. Một truy vấn bị tụt fill (chỉ trả về 2–3 dòng thay vì 10) vẫn đạt "0 dòng lạ" nhưng đã làm giảm chất lượng suy luận của mô hình.
 - **C2.** Đường planner chọn ở chi nhánh nhỏ nhất, chi phí exact-btree ở chi nhánh 10%, luật chọn đường theo kích thước chi nhánh: Tại chi nhánh nhỏ nhất (0.2%), planner chọn `btree bitmap + sort` cho cả post-filter, iterative-strict và iterative-relaxed. Tại chi nhánh 1%, exact-B-tree đạt recall 1.0, fill 1.0, p99 3.751 ms, trong khi iterative-relaxed có p99 7.069 ms. Điều này cho thấy exact-B-tree có thể phù hợp hơn ANN khi phạm vi dữ liệu sau lọc rất nhỏ. Luật chọn đường đề xuất: chi nhánh rất nhỏ ưu tiên exact-B-tree; chi nhánh trung bình benchmark giữa exact-B-tree và iterative ANN; chi nhánh lớn cân nhắc HNSW với iterative scan; luôn kiểm tra execution plan thay vì áp dụng một index cho tất cả tỷ lệ dữ liệu.
 - **C3.** `iterative-strict` so với `iterative-relaxed`, và vì sao phải sắp xếp lại bên ngoài: Tại chi nhánh 1%, iterative-strict recall 0.9007, p99 27.868 ms; iterative-relaxed recall 0.9347, p99 7.069 ms. Iterative-relaxed có recall cao hơn và p99 thấp hơn trong lần benchmark này. Cần sắp xếp lại kết quả bên ngoài vì thứ tự trả về từ quá trình iterative scan có thể không còn đảm bảo thứ tự khoảng cách toàn cục sau khi tiếp tục lấy thêm ứng viên.
 - **C4.** Kết quả `leak` (`results/leak-20261208-103156.json`):
@@ -133,9 +133,9 @@ Bảng Phần C (`results/branch.csv`):
 
 ## Phần D: cuộc đua giờ cao điểm
 
-Dòng leaderboard tốt nhất (`results/leaderboard.csv`) và `results/race-*.json` tương ứng: _(điền)_
+Dòng leaderboard tốt nhất (`results/leaderboard.csv`) và `results/race-*.json` tương ứng: lượt có QPS cao nhất trong 3 lượt race `qd-int8`, `ef=64`: `2026-12-08 15:35:23, 2A202603591, qd-int8, ef=64, qps 3022.9, p99_ms 10.9, recall 0.947, ghosts 0, write_ratio 0.996, slo_met False, failed no_errors, score 0.0` (`results/race-2A202603591-qd-int8-20261208-153523.json`). Cả 3 lượt đều trượt đúng điều kiện `no_errors` (16 lỗi `client ready after the measurement window started`), năm điều kiện còn lại đều đạt
 
-`insert_lag_p99_s`: _(điền)_ · `erasure_lag_p99_s`: _(điền)_ · `write_ratio`: _(điền)_
+`insert_lag_p99_s`: 0.11 s · `erasure_lag_p99_s`: 0.084 s · `write_ratio`: 0.996
 
 Kết quả churn (nguồn: `results/churn-pg-hnsw-20261208-105430.json`, `results/churn-qd-int8-20261208-144116.json`):
 
@@ -170,4 +170,4 @@ Các kết quả churn hiện tại cho thấy `pg-hnsw` và `qd-int8` đều c�
 
 ## Ghi chú dùng AI
 
-Công cụ đã dùng, dùng vào việc gì, phần nào bạn tự kiểm lại bằng số đo: _(điền)_
+Công cụ đã dùng, dùng vào việc gì, phần nào bạn tự kiểm lại bằng số đo: ChatGPT dùng để soạn nháp lời văn các Phần A–E. Claude Code (Claude Opus) dùng để chạy các lệnh `lab.py` (churn, sweep, race), chẩn đoán lỗi kết nối `localhost` (dùng `PGHOSTADDR=127.0.0.1`) và lỗi client khởi động muộn khi chạy 16 client, đối chiếu số trong bản nháp với `results/` và chép bản nháp vào báo cáo. Phần tự kiểm lại bằng số đo: _(điền)_
