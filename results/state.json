@@ -19,14 +19,14 @@
     "build": {},
     "metrics": {
       "load_s": 0.0,
-      "build_s": 57.1,
+      "build_s": 65.9,
       "plan_uses_index": true,
-      "table_mb": 380.8,
+      "table_mb": 395.3,
       "index_mb": 371.1,
       "live_rows": 0,
       "dead_rows": 0,
-      "mem_mb": 965.1
+      "mem_mb": 1106.9
     },
-    "ts": "2026-12-08 10:51:50"
+    "ts": "2026-12-08 15:06:48"
   }
 }
